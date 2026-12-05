@@ -1,0 +1,1021 @@
+#!/usr/bin/env python3
+"""slist - command line client for the ShoppingList shopping list server.
+
+Standard library only (Python 3.10+): copy the file anywhere on PATH.
+
+Start with `slist new NAME` (creates a list) or `slist join LINK|CODE` (a
+share link or a list code from someone else); both store the server URL
+and the list code in the config file. `slist share` prints the link again.
+
+Configuration, highest priority first:
+  1. options --url / --code / --author
+  2. environment SLIST_URL / SLIST_CODE / SLIST_AUTHOR
+  3. config file $XDG_CONFIG_HOME/shoppinglist/config.json
+     (written by `slist config`, `new` and `join`; mode 0600 because the list
+     code is the key to the list)
+  There is no default server: `slist join LINK` takes it from the link,
+  `slist new` needs --url (or SLIST_URL / `slist config --url`).
+
+Items are referenced by id (`slist ls` shows it) or by text: an exact
+(case-insensitive) match wins, otherwise a unique match at the start of
+a word (`tom` -> Tomaten, `paprika` -> rote Paprika).
+
+An https server whose certificate the system does not trust (e.g.
+self-signed) is trusted on first use: slist shows the SHA-256 fingerprint
+of the certificate, asks, and stores it as a pin under "certs" in the
+config file; from then on exactly that certificate is accepted for the
+host:port (CA and hostname are not checked then). A changed certificate
+asks again with a stronger warning. Without a terminal to ask on, the
+pin comes from `slist config --trust-cert HOST:PORT=FINGERPRINT`.
+
+`slist photo` removes the metadata (EXIF incl. GPS position, XMP, comments,
+...) from the JPEG before it leaves the machine, keeping only the
+orientation; the pixel data is sent unchanged.
+"""
+
+import argparse
+import collections
+import hashlib
+import http.client
+import json
+import os
+import re
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+VERSION = "1.0.0"
+LIST_HEADER = "X-ShoppingList-List"
+TIMEOUT = 15
+# The server holds /events up to SHOPPINGLIST_LONG_POLL_SECONDS (25 s by
+# default); the client must wait longer than that.
+EVENTS_TIMEOUT = 60
+RETRY_DELAY = 5
+# Same limit as the server; checked here so a big file is not uploaded
+# just to be rejected.
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+
+class CliError(Exception):
+    pass
+
+
+NO_SERVER = "no server configured: use --url URL, SLIST_URL or slist config --url URL"
+
+
+def config_path() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return Path(base) / "shoppinglist" / "config.json"
+
+
+def load_config() -> dict:
+    path = config_path()
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        raise CliError(f"cannot read {path}: {e}") from None
+
+
+def save_config(cfg: dict) -> Path:
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Create with 0600 right away: the code must never be world-readable,
+    # not even between write and chmod.
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.chmod(path, 0o600)
+    return path
+
+
+# --- list codes (same rules as the server's app/codes.py) ----------------
+
+CODE_ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz"
+CODE_LENGTH = 26
+
+
+def normalize_code(raw: str) -> str | None:
+    """Canonical form of a list code in any spelling, or None if invalid:
+    lowercase, no dashes/whitespace, o -> 0, i/l -> 1, 26 symbols."""
+    norm = "".join(raw.lower().split()).replace("-", "")
+    norm = norm.translate(str.maketrans({"o": "0", "i": "1", "l": "1"}))
+    if len(norm) != CODE_LENGTH or not set(norm) <= set(CODE_ALPHABET):
+        return None
+    return norm
+
+
+def is_bundle(fragment: str) -> bool:
+    """Fragment of a share bundle link: b + a token in code form."""
+    text = "".join(fragment.lower().split()).replace("-", "")
+    return text.startswith("b") and normalize_code(text[1:]) is not None
+
+
+def format_code(norm: str) -> str:
+    return "-".join(norm[i:i + 4] for i in range(0, len(norm), 4))
+
+
+# --- certificate pinning (trust on first use) ----------------------------
+
+# host:port -> fingerprint whose pin was checked in this process: later
+# requests (`slist watch`) go straight to the pinned connection, which still
+# compares the fingerprint on every connect.
+PINNED_OK: dict[str, str] = {}
+
+
+def cert_fingerprint(der: bytes) -> str:
+    """SHA-256 of a DER certificate as AA:BB:... (the openssl format)."""
+    return ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
+
+
+def normalize_fingerprint(raw: str) -> str | None:
+    """AA:BB:... from a SHA-256 fingerprint with or without colons."""
+    digits = raw.strip().upper().replace(":", "")
+    if not re.fullmatch(r"[0-9A-F]{64}", digits):
+        return None
+    return ":".join(digits[i:i + 2] for i in range(0, 64, 2))
+
+
+def host_port(url: str) -> str:
+    """Pin key of an https URL: host:port with the effective port."""
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname or ""
+    if ":" in host:  # IPv6
+        host = f"[{host}]"
+    return f"{host}:{parts.port or 443}"
+
+
+class PinnedConnection(http.client.HTTPSConnection):
+    """HTTPS without CA and hostname checks that only talks to a server
+    whose leaf certificate has the expected fingerprint."""
+
+    def __init__(self, *args, fingerprint: str, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fingerprint = fingerprint
+
+    def connect(self):
+        super().connect()
+        if cert_fingerprint(self.sock.getpeercert(binary_form=True)) != self.fingerprint:
+            self.sock.close()
+            raise ssl.SSLCertVerificationError(
+                f"the certificate of {self.host}:{self.port} is not the trusted one")
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, fingerprint: str):
+        self.unverified = ssl.create_default_context()
+        self.unverified.check_hostname = False
+        self.unverified.verify_mode = ssl.CERT_NONE
+        super().__init__(context=self.unverified)
+        self.fingerprint = fingerprint
+
+    def https_open(self, req):
+        return self.do_open(PinnedConnection, req, context=self.unverified,
+                            fingerprint=self.fingerprint)
+
+
+def is_cert_error(e: urllib.error.URLError) -> bool:
+    return isinstance(e.reason, ssl.SSLCertVerificationError)
+
+
+def open_url(req: urllib.request.Request, timeout: float):
+    """urlopen with normal verification; an https certificate the system
+    rejects is accepted only as a pinned one (see trusted_fingerprint)."""
+    key = host_port(req.full_url) if req.type == "https" else None
+    if key not in PINNED_OK:
+        try:
+            return urllib.request.urlopen(req, timeout=timeout)
+        except urllib.error.URLError as e:
+            if key is None or not is_cert_error(e):
+                raise
+        PINNED_OK[key] = trusted_fingerprint(key)
+    opener = urllib.request.build_opener(PinnedHTTPSHandler(PINNED_OK[key]))
+    try:
+        return opener.open(req, timeout=timeout)
+    except urllib.error.URLError as e:
+        if is_cert_error(e):  # the next request checks the pin again
+            PINNED_OK.pop(key, None)
+        raise
+
+
+def trusted_fingerprint(key: str) -> str:
+    """Fingerprint of the certificate host:port presents now if it is
+    pinned or the user trusts it at the prompt; CliError otherwise."""
+    host, _, port = key.rpartition(":")
+    try:
+        pem = ssl.get_server_certificate((host.strip("[]"), int(port)), timeout=TIMEOUT)
+    except (OSError, ValueError) as e:
+        raise CliError(f"cannot fetch the certificate of {key}: {e}") from None
+    actual = cert_fingerprint(ssl.PEM_cert_to_DER_cert(pem))
+    pinned = load_config().get("certs", {}).get(key)
+    if pinned == actual:
+        return actual
+    if pinned:
+        error = f"the certificate of {key} CHANGED since you trusted it"
+        warning = (f"WARNING: {error}.\n  trusted: {pinned}\n  now:     {actual}\n"
+                   "This is normal after renewing the certificate; otherwise someone "
+                   "may be intercepting the connection.")
+        error += f" (trusted {pinned}, now {actual})"
+    else:
+        error = f"{key} presents a certificate this system does not trust (SHA-256 {actual})"
+        warning = (f"{key} presents a certificate this system does not trust "
+                   f"(e.g. self-signed).\n  SHA-256: {actual}\n"
+                   "Only continue if you run the server yourself and this fingerprint "
+                   "matches the one shown there by\n"
+                   "  openssl x509 -in cert.pem -noout -fingerprint -sha256\n"
+                   "otherwise someone may be intercepting the connection.")
+    hint = f"run the command interactively, or slist config --trust-cert {key}={actual}"
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        raise CliError(f"{error}: {hint}")
+    print(warning, file=sys.stderr)
+    print("Trust this certificate? [y/N] ", end="", file=sys.stderr, flush=True)
+    try:
+        answer = input()
+    except EOFError:
+        answer = ""
+    if answer.strip().lower() not in ("y", "j", "yes", "ja"):
+        raise CliError(f"certificate of {key} not trusted")
+    cfg = load_config()
+    cfg.setdefault("certs", {})[key] = actual
+    print(f"slist: trusted, saved to {save_config(cfg)}", file=sys.stderr)
+    return actual
+
+
+class Client:
+    def __init__(self, url: str, code: str | None = None):
+        self.base = url.rstrip("/")
+        self.code = code or None
+
+    def request(self, method: str, path: str, *, query: dict | None = None,
+                body=None, data: bytes | None = None, content_type: str | None = None,
+                timeout: float = TIMEOUT, raw: bool = False):
+        url = self.base + path
+        if query:
+            url += "?" + urllib.parse.urlencode(
+                {k: v for k, v in query.items() if v is not None}
+            )
+        headers = {"User-Agent": f"slist/{VERSION}", "Accept": "application/json"}
+        if self.code:
+            # The code only ever travels in this header, never in the URL.
+            headers[LIST_HEADER] = self.code
+        if body is not None:
+            data = json.dumps(body).encode()
+            content_type = "application/json"
+        if content_type:
+            headers["Content-Type"] = content_type
+        req = urllib.request.Request(url, data=data, method=method, headers=headers)
+        try:
+            with open_url(req, timeout) as resp:
+                payload = resp.read()
+        except urllib.error.HTTPError as e:
+            raise CliError(http_error_message(e)) from None
+        except urllib.error.URLError as e:
+            raise CliError(f"cannot reach {self.base}: {e.reason}") from None
+        except TimeoutError:
+            raise CliError(f"timeout talking to {self.base}") from None
+        except OSError as e:  # e.g. the connection dropped (http to an https port)
+            raise CliError(f"cannot talk to {self.base}: {e}") from None
+        if raw:
+            return payload
+        return json.loads(payload) if payload else None
+
+    def get_list(self) -> dict:
+        return self.request("GET", "/list")
+
+
+def http_error_message(e: urllib.error.HTTPError) -> str:
+    detail = ""
+    try:
+        detail = json.loads(e.read()).get("detail", "")
+    except (ValueError, AttributeError, OSError):
+        pass
+    if detail == "list_not_found":
+        return ("list not found - removed after inactivity, or a wrong code "
+                "(slist join LINK|CODE, or slist new NAME)")
+    if e.code == 429:
+        retry = e.headers.get("Retry-After") if e.headers else None
+        return "too many requests" + (f", try again in {retry} s" if retry else "")
+    if not isinstance(detail, str):  # validation errors come as a list
+        detail = json.dumps(detail, ensure_ascii=False)
+    return f"HTTP {e.code}" + (f": {detail}" if detail else f" {e.reason}")
+
+
+def is_api_url(value) -> bool:
+    """Absolute http(s) URL with a host - nothing else is used as an API
+    URL taken from a link or a server answer (urllib would also open
+    file:// and friends)."""
+    if not isinstance(value, str):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(value.strip())
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
+
+
+def fetch_info(base: str) -> dict | None:
+    """GET <base>/info, or None when there is no usable answer (unreachable,
+    404, not JSON) - the caller then takes <base> itself as the API."""
+    url = base + "/info"
+    req = urllib.request.Request(
+        url, headers={"User-Agent": f"slist/{VERSION}", "Accept": "application/json"}
+    )
+    try:
+        with open_url(req, TIMEOUT) as resp:
+            payload = resp.read()
+    except urllib.error.HTTPError as e:  # before URLError: it is a subclass
+        if e.code != 404:
+            raise CliError(f"{url}: {http_error_message(e)}") from None
+        problem = "HTTP 404"
+    except urllib.error.URLError as e:
+        problem = f"cannot reach it: {e.reason}"
+    except (TimeoutError, OSError) as e:
+        problem = f"cannot reach it: {e}"
+    else:
+        try:
+            info = json.loads(payload)
+        except ValueError:
+            info = None
+        if isinstance(info, dict):
+            return info
+        problem = "no JSON answer"
+    print(f"slist: note: {url}: {problem} - using {base} as the API URL", file=sys.stderr)
+    return None
+
+
+def resolve_join(target: str, url: str) -> tuple[str, str]:
+    """(API url, normalized code) for `slist join`.
+
+    A bare code belongs to the configured server. A share link carries the
+    code in its fragment; the link without the fragment is the share base
+    (the query is dropped too - an API URL has none), asked via
+    GET <base>/info (a server with a separate share host
+    announces its api_url there); without a usable answer <base> is the API.
+    """
+    code = normalize_code(target)
+    if code:
+        if not url:
+            raise CliError(NO_SERVER)
+        return url, code
+    link, _, fragment = target.strip().partition("#")
+    if is_bundle(urllib.parse.unquote(fragment)):
+        raise CliError("this link shares several lists; join them in the app or browser client")
+    parts = urllib.parse.urlsplit(link)
+    code = normalize_code(urllib.parse.unquote(fragment))
+    if parts.scheme == "shoppinglist":
+        # Button on the landing page: shoppinglist://join?api=<url>#<code>
+        api = urllib.parse.parse_qs(parts.query).get("api", [""])[0]
+        if not code:
+            raise CliError(f"not a valid join link: {target}")
+        if not is_api_url(api):
+            raise CliError(f"the join link has no valid http(s) API URL: {target}")
+        return api.strip().rstrip("/"), code
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        raise CliError(f"neither a list code nor a link: {target}")
+    if not code:
+        raise CliError(f"the link has no valid list code after '#': {target}")
+    base = urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", "")).rstrip("/")
+    api = (fetch_info(base) or {}).get("api_url")
+    if api and not is_api_url(api):
+        print(f"slist: note: {base}/info: ignoring api_url {api!r} (not an http(s) URL) "
+              f"- using {base} as the API URL", file=sys.stderr)
+        api = None
+    return (api.strip() if api else base).rstrip("/"), code
+
+
+# --- JPEG metadata --------------------------------------------------------
+
+# Markers without a length field: TEM and the restart markers RST0-7.
+STANDALONE = {0x01, *range(0xD0, 0xD8)}
+SOI, APP0, APP1, APP15, SOS, EOI, COM = 0xD8, 0xE0, 0xE1, 0xEF, 0xDA, 0xD9, 0xFE
+EXIF_HEADER = b"Exif\0\0"
+ORIENTATION_TAG = 0x0112
+
+
+def exif_orientation(tiff: bytes) -> int | None:
+    """Orientation tag (IFD0, SHORT) of an EXIF TIFF block, or None."""
+    order = {b"MM\0*": "big", b"II*\0": "little"}.get(tiff[:4])
+    if order is None:
+        return None
+
+    def num(at: int, size: int) -> int | None:
+        return int.from_bytes(tiff[at:at + size], order) if at + size <= len(tiff) else None
+
+    ifd = num(4, 4)
+    count = num(ifd, 2) if ifd is not None else None
+    for i in range(count or 0):
+        entry = ifd + 2 + 12 * i
+        if num(entry, 12) is None:
+            return None
+        if num(entry, 2) == ORIENTATION_TAG and num(entry + 2, 2) == 3 and num(entry + 4, 4) == 1:
+            return num(entry + 8, 2)
+    return None
+
+
+def orientation_segment(orientation: int) -> bytes:
+    """Minimal APP1 Exif: TIFF header + IFD0 with only the orientation."""
+    tiff = (b"MM\0*" + (8).to_bytes(4, "big") + (1).to_bytes(2, "big")
+            + ORIENTATION_TAG.to_bytes(2, "big") + (3).to_bytes(2, "big")
+            + (1).to_bytes(4, "big") + orientation.to_bytes(2, "big") + b"\0\0"
+            + (0).to_bytes(4, "big"))
+    payload = EXIF_HEADER + tiff
+    return bytes([0xFF, APP1]) + (len(payload) + 2).to_bytes(2, "big") + payload
+
+
+def strip_metadata(data: bytes) -> bytes:
+    """The JPEG without metadata, pixels byte for byte unchanged.
+
+    Keeps SOI, APP0 (JFIF) and every non-APP segment (tables, frame,
+    scans with their entropy-coded data) up to EOI. Drops APP1-APP15
+    (EXIF with GPS position and camera data, XMP, ICC, maker data), COM
+    and anything after EOI (appended previews). An EXIF orientation of
+    2-8 goes back in as a minimal APP1 right after SOI/APP0, so viewers
+    still rotate the photo.
+    """
+    if not data.startswith(b"\xff\xd8"):
+        raise CliError("not a JPEG")
+    kept: list[tuple[int, bytes]] = []
+    orientation = None
+    pos, size = 2, len(data)
+    while True:
+        if pos >= size or data[pos] != 0xFF:
+            raise CliError("broken JPEG: marker expected")
+        while pos < size and data[pos] == 0xFF:  # fill bytes
+            pos += 1
+        if pos >= size:
+            raise CliError("broken JPEG: truncated")
+        marker = data[pos]
+        pos += 1
+        if marker == EOI:
+            break
+        if marker in (0x00, SOI):
+            raise CliError(f"broken JPEG: unexpected marker FF {marker:02X}")
+        if marker in STANDALONE:
+            kept.append((marker, bytes([0xFF, marker])))
+            continue
+        length = int.from_bytes(data[pos:pos + 2], "big")
+        if pos + 2 > size or length < 2 or pos + length > size:
+            raise CliError("broken JPEG: truncated segment")
+        segment = data[pos - 2:pos + length]
+        payload = data[pos + 2:pos + length]
+        pos += length
+        if APP1 <= marker <= APP15 or marker == COM:
+            if marker == APP1 and orientation is None and payload.startswith(EXIF_HEADER):
+                orientation = exif_orientation(payload[len(EXIF_HEADER):])
+            continue
+        kept.append((marker, segment))
+        if marker == SOS:
+            # Entropy-coded data runs to the next marker; FF 00 (stuffed
+            # byte) and RST0-7, also after fill bytes (FF FF D0), belong to
+            # it and are copied unchanged.
+            end = pos
+            while True:
+                end = data.find(b"\xff", end)
+                if end < 0:
+                    raise CliError("broken JPEG: truncated image data")
+                after = end + 1
+                while after < size and data[after] == 0xFF:
+                    after += 1
+                if after >= size:
+                    raise CliError("broken JPEG: truncated image data")
+                if data[after] == 0x00 or 0xD0 <= data[after] <= 0xD7:
+                    end = after + 1
+                    continue
+                break
+            kept.append((SOS, data[pos:end]))
+            pos = end
+    if orientation is not None and 2 <= orientation <= 8:
+        at = 0
+        while at < len(kept) and kept[at][0] == APP0:
+            at += 1
+        kept.insert(at, (APP1, orientation_segment(orientation)))
+    return b"\xff\xd8" + b"".join(part for _, part in kept) + b"\xff\xd9"
+
+
+# --- output -------------------------------------------------------------
+
+
+def use_color(stream=sys.stdout) -> bool:
+    return stream.isatty() and "NO_COLOR" not in os.environ
+
+
+def style(text: str, code: str) -> str:
+    return f"\033[{code}m{text}\033[0m" if use_color() else text
+
+
+def item_label(item: dict) -> str:
+    text = item["text"] or ""
+    if item.get("photo"):
+        text = f"[photo] {text}".rstrip()
+    return f"{item['emoji']} {text}" if item.get("emoji") else text
+
+
+def format_list(data: dict, show_done: bool) -> str:
+    items = data["items"]
+    open_items = [i for i in items if not i["done"]]
+    done_items = [i for i in items if i["done"]]
+    width = max((len(str(i["id"])) for i in items), default=1)
+
+    def line(item: dict) -> str:
+        num = style(str(item["id"]).rjust(width), "2")
+        author = style(f"  ({item['author']})", "2") if item.get("author") else ""
+        label = item_label(item)
+        if item["done"]:
+            label = style(label, "9;2")
+        return f"  {num}  {label}{author}"
+
+    out = [style(data.get("name") or "ShoppingList", "1")]
+    out += [line(i) for i in open_items] or [style("  (empty)", "2")]
+    if done_items:
+        if show_done:
+            out.append(style(f"Done ({len(done_items)})", "1"))
+            out += [line(i) for i in done_items]
+        else:
+            out.append(style(f"  + {len(done_items)} done (slist ls -a)", "2"))
+    return "\n".join(out)
+
+
+def print_json(obj) -> None:
+    json.dump(obj, sys.stdout, indent=2, ensure_ascii=False)
+    sys.stdout.write("\n")
+
+
+# --- item references ----------------------------------------------------
+
+
+def resolve_ref(items: list[dict], ref: str, prefer_done: bool | None = None) -> dict:
+    """Find one item by id or text.
+
+    prefer_done narrows text matches to done (True) / open (False) items
+    first, so `slist done milch` finds the open Milch and `slist undo milch` the
+    checked-off one. Ids are always taken as they are.
+    """
+    if ref.isdigit():
+        for item in items:
+            if item["id"] == int(ref):
+                return item
+        raise CliError(f"no item with id {ref}")
+    needle = ref.casefold().strip()
+    pools = [items]
+    if prefer_done is not None:
+        pools.insert(0, [i for i in items if bool(i["done"]) == prefer_done])
+    for pool in pools:
+        exact = [i for i in pool if (i["text"] or "").casefold() == needle]
+        if len(exact) == 1:
+            return exact[0]
+        # Word starts only: a plain substring match would let `slist done a`
+        # check off whatever single item happens to contain an "a".
+        partial = exact or [
+            i for i in pool if f" {needle}" in " " + (i["text"] or "").casefold()
+        ]
+        if len(partial) == 1:
+            return partial[0]
+        if len(partial) > 1:
+            names = ", ".join(f"{i['id']}={item_label(i)}" for i in partial)
+            raise CliError(f"'{ref}' is ambiguous: {names} - use the id")
+    raise CliError(f"no item matches '{ref}'")
+
+
+# --- commands -----------------------------------------------------------
+
+
+def cmd_ls(client: Client, args) -> None:
+    data = client.get_list()
+    if args.json:
+        print_json(data)
+    else:
+        print(format_list(data, args.all))
+
+
+def cmd_add(client: Client, args) -> None:
+    parts = args.text or []
+    if not parts or parts == ["-"]:
+        if sys.stdin.isatty() and not parts:
+            raise CliError("nothing to add (slist add Tomaten 'rote Paprika', or pipe text into slist add -)")
+        parts = [sys.stdin.read()]
+    # One argument = one bulk chunk; the server splits on , ; and newlines.
+    text = "\n".join(parts)
+    res = client.request("POST", "/items", body={"text": text, "author": args.author})
+    if args.json:
+        print_json(res)
+        return
+    for item in res["created"]:
+        print(f"+ {item_label(item)}")
+    if res["skipped"]:
+        print(style(f"{res['skipped']} already on the list", "2"))
+
+
+def patch_items(client: Client, refs: list[str], done: bool, as_json: bool) -> None:
+    items = client.get_list()["items"]
+    results = []
+    # Resolve everything before changing anything: a typo in the third ref
+    # should not leave the first two half-applied.
+    targets = [resolve_ref(items, r, prefer_done=not done) for r in refs]
+    for item in targets:
+        results.append(client.request("PATCH", f"/items/{item['id']}", body={"done": done}))
+    if as_json:
+        print_json(results)
+        return
+    mark = "✓" if done else "↺"
+    for item in results:
+        print(f"{mark} {item_label(item)}")
+
+
+def cmd_done(client: Client, args) -> None:
+    patch_items(client, args.refs, True, args.json)
+
+
+def cmd_undo(client: Client, args) -> None:
+    patch_items(client, args.refs, False, args.json)
+
+
+def cmd_edit(client: Client, args) -> None:
+    item = resolve_ref(client.get_list()["items"], args.ref)
+    res = client.request("PATCH", f"/items/{item['id']}", body={"text": " ".join(args.text)})
+    if args.json:
+        print_json(res)
+    else:
+        print(f"{item_label(item)} → {item_label(res)}")
+
+
+def cmd_rm(client: Client, args) -> None:
+    items = client.get_list()["items"]
+    targets = [resolve_ref(items, r) for r in args.refs]
+    for item in targets:
+        client.request("DELETE", f"/items/{item['id']}")
+        if not args.json:
+            print(f"- {item_label(item)}")
+    if args.json:
+        print_json({"removed": [i["id"] for i in targets]})
+
+
+def cmd_clear(client: Client, args) -> None:
+    if not args.yes and sys.stdin.isatty():
+        done = [i for i in client.get_list()["items"] if i["done"]]
+        if not done:
+            print("nothing done")
+            return
+        answer = input(f"Remove {len(done)} done items? [y/N] ")
+        if answer.strip().lower() not in ("y", "j", "yes", "ja"):
+            return
+    res = client.request("DELETE", "/items", query={"done": "true"})
+    if args.json:
+        print_json(res)
+    else:
+        print(f"{res['removed']} removed")
+
+
+def cmd_photo(client: Client, args) -> None:
+    path = Path(args.file)
+    caption = " ".join(args.caption or [])
+    if args.keep and not caption.strip():
+        raise CliError("--keep needs a caption: it becomes the label of the remembered photo")
+    try:
+        data = path.read_bytes()
+    except OSError as e:
+        raise CliError(f"cannot read {path}: {e.strerror}") from None
+    if not data.startswith(b"\xff\xd8\xff"):
+        raise CliError(f"{path} is not a JPEG (the server only takes JPEG)")
+    try:
+        data = strip_metadata(data)
+    except CliError as e:
+        raise CliError(f"{path}: {e}") from None
+    if len(data) > MAX_IMAGE_BYTES:
+        raise CliError(f"{path} is larger than 10 MB - scale it down first")
+    res = client.request(
+        "POST", "/photos",
+        query={"text": caption, "author": args.author,
+               "persist": "true" if args.keep else None},
+        data=data, content_type="image/jpeg", timeout=60,
+    )
+    limited = res.get("photo_limit_reached")
+    if limited:
+        print("slist: note: limit of remembered photos reached - added, but not "
+              "remembered (slist photos lists them)", file=sys.stderr)
+    if args.json:
+        print_json(res)
+    else:
+        kept = " (remembered)" if args.keep and not limited else ""
+        print(f"+ {item_label(res['created'][0])}{kept}")
+
+
+def cmd_photos(client: Client, args) -> None:
+    """The list's remembered photos with the number of items using each."""
+    data = client.get_list()
+    photos = data.get("photos") or []
+    if args.json:
+        print_json(photos)
+        return
+    if not photos:
+        print(style("no remembered photos (slist photo FILE CAPTION --keep)", "2"))
+        return
+    uses = collections.Counter(i["photo"]["id"] for i in data["items"] if i.get("photo"))
+    width = max(len(str(p["id"])) for p in photos)
+    for photo in photos:
+        n = uses[photo["id"]]
+        count = style(f"  ({n} item{'' if n == 1 else 's'})", "2")
+        print(f"  {style(str(photo['id']).rjust(width), '2')}  {photo['label']}{count}")
+
+
+def cmd_img(client: Client, args) -> None:
+    item = resolve_ref(client.get_list()["items"], args.ref)
+    if not item.get("photo"):
+        raise CliError(f"'{item_label(item)}' has no photo")
+    data = client.request("GET", f"/images/{item['photo']['name']}", raw=True, timeout=60)
+    if args.output == "-":
+        sys.stdout.buffer.write(data)
+        return
+    out = Path(args.output or f"slist-{item['id']}.jpg")
+    out.write_bytes(data)
+    print(out)
+
+
+def cmd_watch(client: Client, args) -> None:
+    """Show the list and redraw it on every change (long polling)."""
+    clear = sys.stdout.isatty() and not args.json
+    revision = None
+    while True:
+        try:
+            data = client.get_list()
+            revision = data["revision"]
+            if clear:
+                sys.stdout.write("\033[H\033[2J")
+            if args.json:
+                print(json.dumps(data, ensure_ascii=False), flush=True)
+            else:
+                print(format_list(data, args.all))
+                print(style(f"\nrev {revision} · {time.strftime('%H:%M:%S')} · Ctrl+C quits", "2"), flush=True)
+            # Wait until something changes; a timeout just returns the
+            # current revision and we poll again.
+            while True:
+                res = client.request("GET", "/events", query={"since": revision},
+                                     timeout=EVENTS_TIMEOUT)
+                if res["revision"] != revision:
+                    break
+        except CliError as e:
+            print(style(f"{e} - retry in {RETRY_DELAY}s", "33"), file=sys.stderr, flush=True)
+            time.sleep(RETRY_DELAY)
+
+
+def share_link(client: Client) -> str:
+    """<share base>/#<code>: the server's share URL if it has one, else
+    the API URL. The code sits in the fragment, which browsers never send."""
+    info = client.request("GET", "/info") or {}
+    base = (info.get("share_url") or client.base).rstrip("/")
+    return f"{base}/#{format_code(normalize_code(client.code) or client.code)}"
+
+
+def print_share(client: Client, name: str, as_json: bool) -> None:
+    link = share_link(client)
+    code = format_code(normalize_code(client.code) or client.code)
+    if as_json:
+        print_json({"name": name, "link": link, "code": code, "url": client.base})
+        return
+    print(style(name, "1"))
+    print(f"link: {link}")
+    print(f"code: {code}")
+    print(style("Anyone with the link or the code can read and change the list.", "2"))
+
+
+def remember_list(url: str, code: str) -> Path:
+    cfg = load_config()
+    cfg["url"], cfg["code"] = url, format_code(code)
+    return save_config(cfg)
+
+
+def cmd_new(client: Client, args) -> None:
+    res = client.request("POST", "/lists", body={"name": " ".join(args.name)})
+    path = remember_list(client.base, normalize_code(res["code"]))
+    if not args.json:
+        print(f"created, saved to {path}")
+    print_share(Client(client.base, res["code"]), res["name"], args.json)
+
+
+def cmd_join(client: Client, args) -> None:
+    url, code = resolve_join(args.target, client.base)
+    joined = Client(url, code)
+    data = joined.get_list()  # checks the code before anything is stored
+    path = remember_list(url, code)
+    if args.json:
+        print_json({"name": data["name"], "url": url, "code": format_code(code)})
+    else:
+        print(f"joined {style(data['name'], '1')} on {url}, saved to {path}")
+
+
+def cmd_share(client: Client, args) -> None:
+    print_share(client, client.get_list()["name"], args.json)
+
+
+def cmd_rename(client: Client, args) -> None:
+    res = client.request("PATCH", "/list", body={"name": " ".join(args.name)})
+    if args.json:
+        print_json(res)
+    else:
+        print(f"renamed to {res['name']}")
+
+
+def cmd_leave(_client, args) -> None:
+    """Forget the list code (client-side only: the list stays on the
+    server for everyone else and is removed there after inactivity)."""
+    cfg = load_config()
+    if not cfg.get("code"):
+        raise CliError("no list code stored in the config file")
+    if not args.yes and sys.stdin.isatty():
+        answer = input("Forget the list? Without its link or code you cannot get back in. [y/N] ")
+        if answer.strip().lower() not in ("y", "j", "yes", "ja"):
+            return
+    cfg.pop("code")
+    save_config(cfg)
+    print("list forgotten")
+
+
+def cmd_config(_client, args) -> None:
+    cfg = load_config()
+    changed = False
+    for key in ("url", "code", "author"):
+        value = getattr(args, f"set_{key}")
+        if value is not None:
+            if value:
+                cfg[key] = value
+            else:
+                cfg.pop(key, None)
+            changed = True
+    if args.trust_cert:
+        key, _, raw = args.trust_cert.partition("=")
+        fingerprint = normalize_fingerprint(raw)
+        if not re.fullmatch(r".+:\d+", key) or not fingerprint:
+            raise CliError("--trust-cert needs HOST:PORT=FINGERPRINT (SHA-256, AA:BB:...)")
+        cfg.setdefault("certs", {})[key] = fingerprint
+        changed = True
+    if args.untrust_cert:
+        certs = cfg.get("certs", {})
+        if certs.pop(args.untrust_cert, None) is None:
+            raise CliError(f"no trusted certificate for {args.untrust_cert}")
+        if not certs:
+            cfg.pop("certs")
+        changed = True
+    if changed:
+        print(f"saved {save_config(cfg)}")
+    shown = dict(cfg)
+    if shown.get("code"):
+        shown["code"] = "*** (slist share shows it)"
+    print_json(shown)
+
+
+# --- argument parsing ---------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    # Common options work before and after the command (`slist --json ls` and
+    # `slist ls --json`). SUPPRESS keeps a subparser from resetting a value
+    # that was given before the command; main() fills in the defaults.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--url", default=argparse.SUPPRESS,
+                        help="server (API) URL")
+    common.add_argument("--code", default=argparse.SUPPRESS,
+                        help="list code (normally stored by slist new / slist join)")
+    common.add_argument("--author", default=argparse.SUPPRESS,
+                        help="name stored with new items")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS,
+                        help="print raw JSON")
+    p = argparse.ArgumentParser(
+        prog="slist",
+        parents=[common],
+        description="ShoppingList shopping list from the command line.",
+        epilog="Start with: slist new NAME, or slist join LINK|CODE. Without a command: slist ls. "
+               "Items are given by id or (part of) their text.",
+    )
+    p.add_argument("--version", action="version", version=f"slist {VERSION}")
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    p.set_defaults(commands=sub.choices)
+
+    s = sub.add_parser("ls", parents=[common], aliases=["list"], help="show the list")
+    s.add_argument("-a", "--all", action="store_true", help="also show done items")
+    s.set_defaults(func=cmd_ls)
+
+    s = sub.add_parser("add", parents=[common], help="add items (each argument is one item; commas split too)")
+    s.add_argument("text", nargs="*", help="item text, '-' reads stdin")
+    s.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("done", parents=[common], aliases=["x"], help="check items off")
+    s.add_argument("refs", nargs="+", metavar="ITEM")
+    s.set_defaults(func=cmd_done)
+
+    s = sub.add_parser("undo", parents=[common], help="uncheck items")
+    s.add_argument("refs", nargs="+", metavar="ITEM")
+    s.set_defaults(func=cmd_undo)
+
+    s = sub.add_parser("edit", parents=[common], aliases=["mv"], help="rename an item")
+    s.add_argument("ref", metavar="ITEM")
+    s.add_argument("text", nargs="+", help="new text")
+    s.set_defaults(func=cmd_edit)
+
+    s = sub.add_parser("rm", parents=[common], help="delete items")
+    s.add_argument("refs", nargs="+", metavar="ITEM")
+    s.set_defaults(func=cmd_rm)
+
+    s = sub.add_parser("clear", parents=[common], help="delete all done items")
+    s.add_argument("-y", "--yes", action="store_true", help="do not ask")
+    s.set_defaults(func=cmd_clear)
+
+    s = sub.add_parser("photo", parents=[common],
+                       help="add a JPEG photo item (metadata removed before upload)")
+    s.add_argument("file")
+    s.add_argument("caption", nargs="*", help="optional caption")
+    s.add_argument("-k", "--keep", action="store_true",
+                   help="remember the photo for the list (needs a caption, its label)")
+    s.set_defaults(func=cmd_photo)
+
+    s = sub.add_parser("photos", parents=[common], help="show the remembered photos")
+    s.set_defaults(func=cmd_photos)
+
+    s = sub.add_parser("img", parents=[common], help="download an item's photo")
+    s.add_argument("ref", metavar="ITEM")
+    s.add_argument("-o", "--output", help="target file (default slist-<id>.jpg, '-' = stdout)")
+    s.set_defaults(func=cmd_img)
+
+    s = sub.add_parser("watch", parents=[common], help="live view, updates on every change")
+    s.add_argument("-a", "--all", action="store_true", help="also show done items")
+    s.set_defaults(func=cmd_watch)
+
+    s = sub.add_parser("new", parents=[common], help="create a new list and remember its code")
+    s.add_argument("name", nargs="+", help="list name")
+    s.set_defaults(func=cmd_new, needs_code=False)
+
+    s = sub.add_parser("join", parents=[common], help="join a list by share link or code")
+    s.add_argument("target", metavar="LINK|CODE")
+    s.set_defaults(func=cmd_join, needs_code=False)
+
+    s = sub.add_parser("share", parents=[common], help="print the share link and the code")
+    s.set_defaults(func=cmd_share)
+
+    s = sub.add_parser("rename", parents=[common], help="rename the list (for everyone)")
+    s.add_argument("name", nargs="+", help="new list name")
+    s.set_defaults(func=cmd_rename)
+
+    s = sub.add_parser("leave", parents=[common], help="forget the list code (the list stays on the server)")
+    s.add_argument("-y", "--yes", action="store_true", help="do not ask")
+    s.set_defaults(func=cmd_leave)
+
+    s = sub.add_parser("config", help="show or store url / code / author / trusted certificates")
+    s.add_argument("--url", dest="set_url", metavar="URL", help="'' removes it")
+    s.add_argument("--code", dest="set_code", metavar="CODE", help="'' removes it")
+    s.add_argument("--author", dest="set_author", metavar="NAME", help="'' removes it")
+    s.add_argument("--trust-cert", metavar="HOST:PORT=FINGERPRINT",
+                   help="accept the certificate with this SHA-256 fingerprint for HOST:PORT")
+    s.add_argument("--untrust-cert", metavar="HOST:PORT", help="remove a trusted certificate")
+    s.set_defaults(func=cmd_config)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # No command given (`slist`, `slist -a`): default to ls.
+    commands = parser.get_default("commands")
+    if not any(a in commands for a in argv) and not {"-h", "--help", "--version"} & set(argv):
+        argv.insert(0, "ls")
+    args = parser.parse_args(argv)
+    for name, default in (("url", None), ("code", None), ("author", None), ("json", False)):
+        if not hasattr(args, name):
+            setattr(args, name, default)
+    try:
+        if args.func in (cmd_config, cmd_leave):
+            args.func(None, args)
+            return 0
+        cfg = load_config()
+        url = args.url or os.environ.get("SLIST_URL") or cfg.get("url") or ""
+        code = args.code or os.environ.get("SLIST_CODE") or cfg.get("code")
+        args.author = (args.author or os.environ.get("SLIST_AUTHOR")
+                       or cfg.get("author") or None)
+        if getattr(args, "needs_code", True):
+            if not code:
+                raise CliError("no list yet: slist new NAME, or slist join LINK|CODE")
+            if not normalize_code(code):
+                raise CliError(f"not a valid list code: {code}")
+            args.func(Client(url, code), args)
+        else:
+            if not url and args.func is not cmd_join:
+                raise CliError(NO_SERVER)
+            args.func(Client(url), args)
+    except CliError as e:
+        print(f"slist: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+    except BrokenPipeError:
+        # `slist ls | head`: stop quietly, and keep Python from complaining
+        # again when it flushes stdout on exit.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

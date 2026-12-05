@@ -1,0 +1,1 @@
+Erste Version: gemeinsame Einkaufsliste mit Live-Sync über deinen eigenen Server. Mehrere Einträge auf einmal (mit Komma), automatische Emojis, Wortvorschläge beim Tippen, Emoji-Auswahl mit Suche, Sortieren per Ziehen, Fotos und gemerkte Fotos, Teilen per Link, QR-Code oder Code, Deutsch und Englisch.

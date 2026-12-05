@@ -1,0 +1,75 @@
+services:
+  shoppinglist:
+    # Local build from this directory (for development). For normal use see
+    # the docker-compose.yml in the repository root.
+    image: shoppinglist-api:latest
+    build: .
+    container_name: shoppinglist
+    # Behind a reverse proxy on this host, publish on localhost only:
+    # "127.0.0.1:8080:8080" (reverse proxy on the same host).
+    ports:
+      - "8080:8080"
+    environment:
+      # Every variable is passed as ${VAR:-}: empty = the server's default.
+      # Explanations and examples: .env.example.
+      # Privacy notice (on by default): name + contact of whoever runs the
+      # server are then required, or set SHOPPINGLIST_PRIVACY=off.
+      SHOPPINGLIST_PRIVACY: ${SHOPPINGLIST_PRIVACY:-}
+      SHOPPINGLIST_OPERATOR: ${SHOPPINGLIST_OPERATOR:-}
+      SHOPPINGLIST_CONTACT: ${SHOPPINGLIST_CONTACT:-}
+      # Path INSIDE the container, e.g. /config/privacy.md (see volumes).
+      SHOPPINGLIST_PRIVACY_FILE: ${SHOPPINGLIST_PRIVACY_FILE:-}
+      # Public URLs and path prefix.
+      SHOPPINGLIST_API_PREFIX: ${SHOPPINGLIST_API_PREFIX:-}
+      SHOPPINGLIST_API_URL: ${SHOPPINGLIST_API_URL:-}
+      SHOPPINGLIST_SHARE_URL: ${SHOPPINGLIST_SHARE_URL:-}
+      SHOPPINGLIST_LONG_POLL_SECONDS: ${SHOPPINGLIST_LONG_POLL_SECONDS:-}
+      # Deletion of inactive lists (0 disables a rule).
+      SHOPPINGLIST_CLEANUP_INTERVAL_MINUTES: ${SHOPPINGLIST_CLEANUP_INTERVAL_MINUTES:-}
+      SHOPPINGLIST_CLEANUP_EMPTY_DAYS: ${SHOPPINGLIST_CLEANUP_EMPTY_DAYS:-}
+      SHOPPINGLIST_CLEANUP_IDLE_DAYS: ${SHOPPINGLIST_CLEANUP_IDLE_DAYS:-}
+      # Photo library: remembered photos per list (0 = unlimited) and how
+      # long deleted photos stay for undo.
+      SHOPPINGLIST_MAX_PERSISTENT_PHOTOS: ${SHOPPINGLIST_MAX_PERSISTENT_PHOTOS:-}
+      SHOPPINGLIST_PHOTO_GRACE_MINUTES: ${SHOPPINGLIST_PHOTO_GRACE_MINUTES:-}
+      SHOPPINGLIST_BUNDLE_DAYS: ${SHOPPINGLIST_BUNDLE_DAYS:-}
+      SHOPPINGLIST_RATE_BUNDLES_PER_HOUR: ${SHOPPINGLIST_RATE_BUNDLES_PER_HOUR:-}
+      # Rate limits (0 = off).
+      SHOPPINGLIST_RATE_CREATE_PER_HOUR: ${SHOPPINGLIST_RATE_CREATE_PER_HOUR:-}
+      SHOPPINGLIST_RATE_CREATE_PER_DAY: ${SHOPPINGLIST_RATE_CREATE_PER_DAY:-}
+      SHOPPINGLIST_RATE_WRITES_PER_MINUTE: ${SHOPPINGLIST_RATE_WRITES_PER_MINUTE:-}
+      SHOPPINGLIST_RATE_PHOTOS_PER_HOUR: ${SHOPPINGLIST_RATE_PHOTOS_PER_HOUR:-}
+      SHOPPINGLIST_RATE_NOT_FOUND_PER_MINUTE: ${SHOPPINGLIST_RATE_NOT_FOUND_PER_MINUTE:-}
+      # uvicorn: proxies whose X-Forwarded-For is trusted (addresses or
+      # networks). Default: localhost + Docker's default address pool
+      # 172.16.0.0/12 - a proxy on the host reaches the published port from
+      # the bridge gateway (172.x). Adjust if your Docker networks use
+      # another range; otherwise every client shares the proxy's limits.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,172.16.0.0/12}
+    # The server runs as uid 65532 (not root): the data directory must
+    # belong to it - mkdir -p data && sudo chown 65532:65532 data
+    volumes:
+      - ./data:/data
+      # Own privacy text (then set SHOPPINGLIST_PRIVACY_FILE=/config/privacy.md):
+      #- ./privacy.md:/config/privacy.md:ro
+    # Defense in depth on top of the unprivileged scratch image: the image
+    # files cannot be changed, no capabilities, no privilege escalation.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      # /healthz lives under SHOPPINGLIST_API_PREFIX.
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; p = os.environ.get('SHOPPINGLIST_API_PREFIX', '').strip('/'); urllib.request.urlopen('http://127.0.0.1:8080/' + (p + '/' if p else '') + 'healthz', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

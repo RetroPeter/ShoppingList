@@ -1,0 +1,24 @@
+configuration:
+  privacy_notice:
+    name: Show privacy notice
+    description: Only for a public server. Turn on together with operator and contact. Leave off for family and friends.
+  operator:
+    name: Operator name
+    description: Name of whoever runs this server (only with the privacy notice).
+  contact:
+    name: Contact
+    description: E-mail address or other contact (only with the privacy notice).
+  api_url:
+    name: Public address
+    description: Only if the apps should use another address than the one you open, e.g. https://list.example.org
+  share_url:
+    name: Share link address
+    description: Only if share links should point to another address.
+  forwarded_allow_ips:
+    name: Trusted proxies
+    description: Reverse proxies whose X-Forwarded-For header is trusted (the client address is used for rate limits).
+  extra_environment:
+    name: Additional settings
+    description: Any other setting of the technical reference, one per line as SHOPPINGLIST_NAME=value.
+network:
+  8080/tcp: Web client and API of the list

@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "Einkaufsliste";
+"NSCameraUsageDescription" = "Die Kamera wird genutzt, um Fotos von Artikeln aufzunehmen und zu deiner Liste hinzuzufügen.";
+"NSLocalNetworkUsageDescription" = "Die App verbindet sich mit deinem eigenen ShoppingList-Server im Heimnetz.";

@@ -1,0 +1,24 @@
+configuration:
+  privacy_notice:
+    name: Datenschutzhinweis anzeigen
+    description: Nur für einen öffentlichen Server, zusammen mit Betreiber und Kontakt. Für Familie und Freunde ausgeschaltet lassen.
+  operator:
+    name: Name des Betreibers
+    description: Name dessen, der diesen Server betreibt (nur mit Datenschutzhinweis).
+  contact:
+    name: Kontakt
+    description: E-Mail-Adresse oder anderer Kontakt (nur mit Datenschutzhinweis).
+  api_url:
+    name: Öffentliche Adresse
+    description: Nur nötig, wenn die Apps eine andere Adresse nutzen sollen als die, unter der du die Liste öffnest, z. B. https://list.example.org
+  share_url:
+    name: Adresse der Teilen-Links
+    description: Nur nötig, wenn Teilen-Links auf eine andere Adresse zeigen sollen.
+  forwarded_allow_ips:
+    name: Vertrauenswürdige Proxys
+    description: Reverse-Proxys, deren X-Forwarded-For-Header vertraut wird (die Client-Adresse dient den Begrenzungen).
+  extra_environment:
+    name: Weitere Einstellungen
+    description: Jede andere Einstellung der technischen Referenz, eine pro Zeile als SHOPPINGLIST_NAME=Wert.
+network:
+  8080/tcp: Web-Client und API der Liste

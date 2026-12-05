@@ -1,0 +1,7 @@
+# Upper bounds: the image is rebuilt from this file months later, a new
+# major release must not silently land in a deployment.
+fastapi>=0.115,<1.0
+# uvicorn >= 0.31.0: FORWARDED_ALLOW_IPS accepts networks (CIDR), which
+# the compose default 172.16.0.0/12 relies on (release notes 0.31.0).
+uvicorn[standard]>=0.31,<1.0
+aiosqlite>=0.20,<1.0

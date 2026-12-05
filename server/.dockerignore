@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+data
+.venv
+**/__pycache__
+web/node_modules
+web/test-results
+web/playwright-report
+app/web
+*.db*

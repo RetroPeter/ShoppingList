@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Einkaufsliste</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_subtitle">Dein Name steht bei den Einträgen, die du hinzufügst.</string>
+    <string name="settings_name_label">Dein Name</string>
+    <string name="settings_name_hint">Steht bei den Einträgen, die du hinzufügst</string>
+    <string name="settings_name_missing">Bitte einen Namen eintragen</string>
+    <string name="settings_url_label">Standardserver (API-URL)</string>
+    <string name="settings_url_hint">Vorgabe für neue Listen ohne aktive Liste. Gespeicherte Listen behalten ihren eigenen Server. Ohne http(s):// probiert die App zuerst https, dann http.</string>
+    <string name="settings_continue">Weiter</string>
+    <string name="action_back">Zurück</string>
+
+    <!-- Start screen (no list) -->
+    <string name="start_subtitle">Die gemeinsame Einkaufsliste für Familie oder WG. Leg eine neue Liste an oder tritt einer bestehenden bei.</string>
+    <string name="start_new">Neue Einkaufsliste</string>
+    <string name="start_new_label">Name der Liste</string>
+    <string name="start_create">Anlegen</string>
+    <string name="start_or">oder</string>
+    <string name="start_join_label">Link oder Code</string>
+    <string name="start_join_hint">Geteilten Link einfügen oder Code eintippen</string>
+    <string name="start_join">Beitreten</string>
+    <string name="start_list_gone">Diese Liste gibt es nicht mehr (nach Inaktivität gelöscht oder falscher Code).</string>
+
+    <!-- Join confirmation (share links) -->
+    <string name="join_title">Liste beitreten?</string>
+    <string name="join_title_named">„%s“ beitreten?</string>
+    <string name="join_checking">Link wird geprüft …</string>
+    <string name="join_body">Alle mit dem Link oder Code können diese Liste lesen und ändern.</string>
+    <string name="join_confirm">Beitreten</string>
+    <string name="join_server">Server: %s</string>
+    <string name="join_server_switch">Dieser Link gehört zu einem anderen Server – die App wechselt dorthin.</string>
+
+    <!-- List -->
+    <string name="action_settings">Einstellungen</string>
+    <string name="action_share">Teilen</string>
+    <string name="action_rename">Liste umbenennen</string>
+    <string name="action_leave">Liste verlassen</string>
+    <string name="action_privacy">Datenschutz</string>
+    <string name="action_library">Gemerkte Fotos</string>
+    <string name="action_add">Hinzufügen</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="action_retry">Erneut versuchen</string>
+    <string name="action_undo">Rückgängig</string>
+    <string name="item_author">von %s</string>
+    <string name="action_close">Schließen</string>
+    <string name="section_done">Erledigt (%d)</string>
+    <string name="action_clear_done">Alle entfernen</string>
+    <string name="photo_camera">Kamera</string>
+    <string name="photo_gallery">Galerie</string>
+    <string name="photo_caption_label">Beschriftung (optional)</string>
+    <string name="photo_untitled">Foto</string>
+    <string name="photo_discard">Foto entfernen</string>
+    <string name="photo_unreadable">Bild konnte nicht gelesen werden</string>
+    <string name="photo_caption_required_label">Beschriftung</string>
+    <string name="photo_caption_missing">Ein gemerktes Foto braucht eine Beschriftung</string>
+    <string name="photo_remember">Foto merken</string>
+    <string name="photo_remember_hint">Wird beim Hinzufügen wieder vorgeschlagen</string>
+    <string name="hint_gestures">Tippen zum Abhaken · ✎ bearbeiten · ≡ ziehen zum Sortieren</string>
+    <string name="action_reorder">Verschieben</string>
+    <string name="emoji_open">Emoji</string>
+    <string name="emoji_search">Emoji suchen</string>
+    <string name="emoji_none">Kein Emoji gefunden</string>
+    <string name="emoji_group_recent">Zuletzt benutzt</string>
+    <string name="emoji_group_food">Essen &amp; Trinken</string>
+    <string name="emoji_group_smileys">Smileys &amp; Gefühle</string>
+    <string name="emoji_group_people">Menschen &amp; Körper</string>
+    <string name="emoji_group_nature">Tiere &amp; Natur</string>
+    <string name="emoji_group_travel">Reisen &amp; Orte</string>
+    <string name="emoji_group_activities">Aktivitäten</string>
+    <string name="emoji_group_objects">Gegenstände</string>
+    <string name="emoji_group_symbols">Symbole</string>
+    <string name="emoji_group_flags">Flaggen</string>
+    <string name="empty_title">Alles erledigt!</string>
+    <string name="empty_body">Tippe auf „Hinzufügen“, wenn etwas fehlt.</string>
+
+    <!-- Share / code / leave -->
+    <string name="share_text">Komm in unsere Einkaufsliste „%1$s“: %2$s</string>
+    <string name="share_chooser">Liste teilen</string>
+    <string name="share_title">Teilen</string>
+    <string name="share_lists">Listen zum Teilen</string>
+    <string name="share_link">Link</string>
+    <string name="share_qr">QR-Code</string>
+    <string name="share_none">Mindestens eine Liste auswählen</string>
+    <string name="share_max">Höchstens 20 Listen pro Link</string>
+    <string name="share_list_gone">Eine der Listen existiert nicht mehr.</string>
+    <string name="share_text_many">Tritt unseren Einkaufslisten bei (%1$s): %2$s</string>
+    <string name="share_send">Teilen</string>
+    <string name="bundle_title">Listen beitreten</string>
+    <string name="bundle_body">Wähle die Listen, denen du beitreten willst. Alle mit diesem Link können sie lesen und ändern.</string>
+    <string name="bundle_known">Du hast bereits alle Listen dieses Links.</string>
+    <string name="qr_description">QR-Code des Einladungslinks</string>
+    <string name="code_title">Code der Liste</string>
+    <string name="code_body">Alle mit diesem Code oder dem Link können die Liste lesen und ändern. Auf dem Startbildschirm unter „Beitreten“ eintippen.</string>
+    <string name="action_copy">Kopieren</string>
+    <string name="code_copied">Kopiert</string>
+    <string name="leave_title">Liste verlassen?</string>
+    <string name="leave_body">„%s“ verschwindet von diesem Handy, die anderen behalten sie. Mit Link oder Code kannst du wieder beitreten. Der Server löscht Listen, die eine Weile nicht benutzt werden.</string>
+    <string name="action_delete_list">Liste verlassen und löschen</string>
+    <string name="delete_list_title">Liste löschen?</string>
+    <string name="delete_list_body">„%s“ wird für alle Beteiligten mit allen Artikeln und Fotos gelöscht. Die Daten können nicht wiederhergestellt werden.</string>
+    <string name="delete_list_confirm">Löschen</string>
+    <string name="msg_delete_list_failed">Die Liste konnte nicht gelöscht werden: %s</string>
+    <string name="leave_confirm">Verlassen</string>
+    <string name="rename_title">Liste umbenennen</string>
+
+    <!-- Remembered photos -->
+    <string name="library_empty_title">Keine gemerkten Fotos</string>
+    <string name="library_empty_body">Hake beim Hinzufügen eines Fotos „Foto merken“ an – dann wird es beim Hinzufügen vorgeschlagen.</string>
+    <string name="library_rename_title">Foto umbenennen</string>
+    <string name="library_label">Name</string>
+    <plurals name="library_rename_items">
+        <item quantity="one">Benennt auch %d Eintrag auf der Liste um</item>
+        <item quantity="other">Benennt auch %d Einträge auf der Liste um</item>
+    </plurals>
+    <string name="library_forget">Foto vergessen</string>
+    <string name="library_forget_title">Foto vergessen?</string>
+    <string name="library_forget_body">„%s“ wird nicht mehr vorgeschlagen, das Foto wird gelöscht.</string>
+    <string name="library_forget_confirm">Vergessen</string>
+
+    <!-- Privacy -->
+    <string name="privacy_title">Datenschutz</string>
+    <string name="privacy_understood">Verstanden</string>
+    <string name="privacy_unavailable">Dieser Server stellt keine Datenschutzhinweise bereit.</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_add_title">Einträge hinzufügen</string>
+    <string name="dialog_edit_title">Eintrag bearbeiten</string>
+    <string name="dialog_field_label">Was fehlt?</string>
+    <string name="dialog_add_supporting">Mehrere Einträge mit Komma trennen</string>
+    <string name="dialog_save">Speichern</string>
+    <string name="dialog_cancel">Abbrechen</string>
+
+    <!-- Feedback -->
+    <plurals name="msg_skipped">
+        <item quantity="one">%d Eintrag stand schon auf der Liste</item>
+        <item quantity="other">%d Einträge standen schon auf der Liste</item>
+    </plurals>
+    <string name="msg_removed">„%s“ entfernt</string>
+    <string name="msg_add_failed">Hinzufügen fehlgeschlagen: %s</string>
+    <string name="msg_edit_failed">Speichern fehlgeschlagen: %s</string>
+    <plurals name="msg_cleared">
+        <item quantity="one">%d erledigter Eintrag entfernt</item>
+        <item quantity="other">%d erledigte Einträge entfernt</item>
+    </plurals>
+    <string name="msg_check_failed">Abhaken fehlgeschlagen: %s</string>
+    <string name="msg_photo_failed">Foto-Upload fehlgeschlagen: %s</string>
+    <string name="msg_remove_failed">Entfernen fehlgeschlagen: %s</string>
+    <string name="msg_rename_failed">Umbenennen fehlgeschlagen: %s</string>
+    <string name="msg_move_failed">Verschieben fehlgeschlagen: %s</string>
+    <string name="msg_restore_failed">Wiederherstellen fehlgeschlagen: %s</string>
+    <string name="msg_invalid_link">Dieser Link enthält keinen gültigen Listen-Code</string>
+
+    <!-- Errors -->
+    <string name="offline_banner">Offline – gespeicherte Liste wird angezeigt</string>
+    <plurals name="offline_pending">
+        <item quantity="one">%d Änderung wartet auf Abgleich</item>
+        <item quantity="other">%d Änderungen warten auf Abgleich</item>
+    </plurals>
+    <plurals name="msg_sync_dropped">
+        <item quantity="one">%d Änderung konnte nicht abgeglichen werden und wurde verworfen</item>
+        <item quantity="other">%d Änderungen konnten nicht abgeglichen werden und wurden verworfen</item>
+    </plurals>
+    <string name="error_unreachable">Server nicht erreichbar</string>
+    <string name="error_invalid_response">Unerwartete Antwort – Server-URL und Reverse-Proxy prüfen</string>
+    <string name="error_http">Serverfehler (HTTP %d)</string>
+    <string name="error_untrusted_certificate">Zertifikat nicht vertrauenswürdig</string>
+
+    <string name="cert_untrusted_title">Zertifikat nicht vertrauenswürdig</string>
+    <string name="cert_untrusted_body">%s legt ein Zertifikat vor, dem Android nicht vertraut, z. B. ein selbst signiertes. Fahre nur fort, wenn du den Server selbst betreibst und der Fingerabdruck zu seinem Zertifikat passt – sonst könnte jemand die Verbindung abfangen und deine Liste mitlesen und ändern.</string>
+    <string name="cert_changed_title">Zertifikat hat sich geändert!</string>
+    <string name="cert_changed_body">Das Zertifikat von %s ist nicht das, dem du bisher vertraut hast. Das ist normal, wenn du es auf deinem Server erneuert hast. Wenn nicht, könnte jemand die Verbindung abfangen – dann nicht fortfahren.</string>
+    <string name="cert_fingerprint">SHA-256-Fingerabdruck</string>
+    <string name="cert_previous">Bisher vertraut</string>
+    <string name="cert_details">Inhaber: %1$s
+Aussteller: %2$s
+Gültig: %3$s – %4$s</string>
+    <string name="cert_trust">Diesem Zertifikat vertrauen</string>
+    <string name="error_list_not_found">Diese Liste gibt es nicht mehr (nach Inaktivität gelöscht oder falscher Code)</string>
+    <string name="error_rate_limited">Zu viele Anfragen – bitte später erneut versuchen</string>
+    <plurals name="error_rate_limited_minutes">
+        <item quantity="one">Zu viele Anfragen – in %d Minute erneut versuchen</item>
+        <item quantity="other">Zu viele Anfragen – in %d Minuten erneut versuchen</item>
+    </plurals>
+    <string name="error_invalid_code">Weder ein geteilter Link noch ein gültiger Code</string>
+    <string name="error_photo_limit">Limit gemerkter Fotos erreicht – unter „Gemerkte Fotos“ aufräumen</string>
+    <string name="error_photo_gone">Das Foto gibt es nicht mehr</string>
+    <string name="error_bundle_not_found">Dieser Link ist abgelaufen oder ungültig.</string>
+    <string name="error_bundles_unsupported">Dieser Server kann nur einzelne Listen teilen.</string>
+    <string name="lists_select">Liste auswählen</string>
+    <string name="lists_active">Aktive Liste</string>
+    <string name="lists_new">Neue Liste</string>
+    <string name="lists_join">Liste beitreten</string>
+    <string name="list_server_label">Server (API-URL)</string>
+    <string name="list_server_hint">Serveradresse; ohne http(s):// wird zuerst https, dann http probiert.</string>
+    <string name="list_server_link_hint">Der geteilte Link bestimmt den Server.</string>
+    <string name="transfer_action">Verschieben</string>
+    <string name="transfer_list_label">Liste</string>
+    <string name="transfer_busy">Wird verschoben…</string>
+    <string name="msg_transferred">Nach %s verschoben</string>
+    <string name="transfer_duplicate">Der Eintrag ist auf der Zielliste bereits vorhanden. Es wurde nichts verschoben.</string>
+    <string name="transfer_changed">Der Eintrag wurde inzwischen geändert. Aktualisiere die Liste und versuche es erneut.</string>
+    <string name="transfer_expired">Rückgängig ist nicht mehr verfügbar.</string>
+    <string name="transfer_not_found">Dieser Verschiebevorgang ist nicht mehr verfügbar.</string>
+    <string name="transfer_target_gone">Die Zielliste existiert nicht mehr. Es wurde nichts verschoben.</string>
+    <string name="transfer_unavailable">Aktualisiere den Server, um Einträge zu verschieben.</string>
+    <string name="transfer_other_server">Verschieben ist zunächst nur zwischen Listen desselben Servers möglich.</string>
+    <string name="transfer_photo_hint">Foto auf der Zielliste merken. Die Fotobibliothek der bisherigen Liste bleibt erhalten.</string>
+    <string name="settings_swipe_title">Wischgesten</string>
+    <string name="settings_swipe_hint">Nach links wischen löscht, nach rechts wischen bearbeitet</string>
+    <string name="action_edit">Bearbeiten</string>
+    <string name="settings_list_code">Listen-Code</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_github">GitHub</string>
+    <string name="settings_offline">Ohne Server nutzen</string>
+    <string name="settings_offline_hint">Deine Listen bleiben nur auf diesem Handy. Einen Server kannst du später in den Einstellungen eintragen.</string>
+    <string name="settings_server_title">Server verwenden</string>
+    <string name="settings_server_hint">Aus: Neue Listen bleiben nur auf diesem Handy, und die App fragt keinen Server ab.</string>
+    <string name="list_local">Nur auf diesem Handy (ohne Server)</string>
+    <string name="server_local">Dieses Handy</string>
+    <string name="action_delete_local">Liste löschen</string>
+    <string name="delete_local_body">„%s“ wird mit allen Artikeln und Fotos von diesem Handy gelöscht. Die Daten können nicht wiederhergestellt werden.</string>
+    <string name="action_upload">Auf Server übertragen</string>
+    <string name="upload_title">Listen auf den Server übertragen?</string>
+    <string name="upload_body">Diese Listen liegen bisher nur auf diesem Handy. Sie werden mit allen Artikeln und Fotos auf %s angelegt und lassen sich danach teilen.</string>
+    <string name="upload_confirm">Übertragen</string>
+    <string name="upload_later">Nicht jetzt</string>
+    <string name="upload_busy">Listen werden übertragen …</string>
+</resources>

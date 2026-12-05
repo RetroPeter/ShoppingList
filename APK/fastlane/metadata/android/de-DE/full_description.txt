@@ -1,0 +1,22 @@
+<p>Einkaufsliste ist eine einfache gemeinsame Einkaufsliste für Familie und WG. Liste anlegen, Link teilen – wer ihn öffnet, ist dabei. Kein Konto, kein Tracking, keine Werbung.</p>
+
+<p><b>Funktionen</b></p>
+<ul>
+<li>Einträge hinzufügen, bearbeiten, abhaken und entfernen – Änderungen erscheinen sofort auf allen offenen Handys</li>
+<li>Bulk-Modus: „Tomaten, Käse, Milch“ wird zu drei Einträgen</li>
+<li>Automatische Emojis für Lebensmittel (deutsche und englische Begriffe), auch bei Tippfehlern; ein selbst getipptes oder gewähltes Emoji hat immer Vorrang</li>
+<li>Wortvorschläge beim Tippen; ein Tipp fügt den Eintrag hinzu</li>
+<li>Emoji-Auswahl mit Suche (deutsch und englisch) für Tastaturen ohne Emojis</li>
+<li>Einträge per Ziehen sortieren, z. B. nach dem Weg durch den Laden – für alle in der Liste gleich</li>
+<li>Fotos statt Text („genau diese Marke“), per Tipp vergrößert; gemerkte Fotos werden beim Hinzufügen wieder vorgeschlagen</li>
+<li>Zeigt, wer einen Eintrag hinzugefügt hat</li>
+<li>Liste per Link, QR-Code oder Code teilen; alle können sie umbenennen</li>
+<li>Auch offline: abhaken, hinzufügen, sortieren und Fotos machen; alles wird abgeglichen, sobald der Server erreichbar ist</li>
+<li>Material-3-Design im ShoppingList-Grün, Dunkelmodus, Deutsch und Englisch</li>
+</ul>
+
+<p><b>Server</b></p>
+<p>Mit „Ohne Server nutzen“ funktioniert die App ganz ohne Server: Die Listen bleiben dann nur auf dem Handy und lassen sich später mit allen Artikeln und Fotos auf einen Server übertragen. Zum Teilen braucht die App einen ShoppingList-Server – einen öffentlichen Standardserver gibt es nicht. Der Server ist Open Source (FastAPI + SQLite, Docker-Image, AGPL) und läuft auf einem Heimserver oder kleinen VPS; seine URL trägst du beim ersten Start ein, oder du öffnest einen Teilen-Link, der den Server mitbringt. Wer den Link oder Code einer Liste hat, kann sie lesen und ändern; Listen, die eine Weile nicht benutzt werden, löscht der Server automatisch.</p>
+
+<p><b>Open Source</b></p>
+<p>App und Server sind Open Source (AGPL v3 oder neuer). Den Quellcode gibt es auf GitHub: github.com/RetroPeter/Shoppinglist. Die App ist kostenlos, ohne Werbung und ohne In-App-Käufe.</p>

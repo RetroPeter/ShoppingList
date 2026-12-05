@@ -1,0 +1,36 @@
+name: ShoppingList
+version: "1.0.0"
+slug: shoppinglist
+description: A simple, self-hosted shopping list. No ads, no data collection, 100% private.
+url: https://github.com/RetroPeter/Shoppinglist
+image: ghcr.io/retropeter/shoppinglist-addon
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+# SQLite database and photos live in /data; a cold backup keeps them consistent.
+backup: cold
+ports:
+  8080/tcp: 8080
+ports_description:
+  8080/tcp: Web client and API of the list (also the address to enter in the apps)
+webui: "http://[HOST]:[PORT:8080]/"
+watchdog: "http://[HOST]:[PORT:8080]/healthz"
+options:
+  privacy_notice: false
+  operator: ""
+  contact: ""
+  api_url: ""
+  share_url: ""
+  forwarded_allow_ips: "127.0.0.1,::1,172.16.0.0/12"
+  extra_environment: []
+schema:
+  privacy_notice: bool
+  operator: str?
+  contact: str?
+  api_url: str?
+  share_url: str?
+  forwarded_allow_ips: str
+  extra_environment:
+    - str?

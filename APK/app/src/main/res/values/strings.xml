@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShoppingList</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Your name is shown next to the items you add.</string>
+    <string name="settings_name_label">Your name</string>
+    <string name="settings_name_hint">Shown next to the items you add</string>
+    <string name="settings_name_missing">Please enter a name</string>
+    <string name="settings_url_label">Default server (API URL)</string>
+    <string name="settings_url_hint">Default for new lists when no list is active. Saved lists keep their own server. Without http(s)://, tries https first, then http.</string>
+    <string name="settings_continue">Continue</string>
+    <string name="action_back">Back</string>
+
+    <!-- Start screen (no list) -->
+    <string name="start_subtitle">A shared shopping list for your family or flat. Start a new list or join an existing one.</string>
+    <string name="start_new">New shopping list</string>
+    <string name="start_new_label">Name of the list</string>
+    <string name="start_create">Create</string>
+    <string name="start_or">or</string>
+    <string name="start_join_label">Link or code</string>
+    <string name="start_join_hint">Paste the share link or type the code</string>
+    <string name="start_join">Join</string>
+    <string name="start_list_gone">This list no longer exists (removed after inactivity or wrong code).</string>
+
+    <!-- Join confirmation (share links) -->
+    <string name="join_title">Join list?</string>
+    <string name="join_title_named">Join “%s”?</string>
+    <string name="join_checking">Checking the link…</string>
+    <string name="join_body">Everyone with the link or code can read and change this list.</string>
+    <string name="join_confirm">Join</string>
+    <string name="join_server">Server: %s</string>
+    <string name="join_server_switch">This link belongs to another server – the app switches to it.</string>
+
+    <!-- List -->
+    <string name="action_settings">Settings</string>
+    <string name="action_share">Share</string>
+    <string name="action_rename">Rename list</string>
+    <string name="action_leave">Leave list</string>
+    <string name="action_privacy">Privacy</string>
+    <string name="action_library">Remembered photos</string>
+    <string name="action_add">Add</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_undo">Undo</string>
+    <string name="item_author">added by %s</string>
+    <string name="action_close">Close</string>
+    <string name="section_done">Done (%d)</string>
+    <string name="action_clear_done">Remove all</string>
+    <string name="photo_camera">Camera</string>
+    <string name="photo_gallery">Gallery</string>
+    <string name="photo_caption_label">Caption (optional)</string>
+    <string name="photo_untitled">Photo</string>
+    <string name="photo_discard">Remove photo</string>
+    <string name="photo_unreadable">Could not read this image</string>
+    <string name="photo_caption_required_label">Caption</string>
+    <string name="photo_caption_missing">A remembered photo needs a caption</string>
+    <string name="photo_remember">Remember photo</string>
+    <string name="photo_remember_hint">Suggested again when you add items</string>
+    <string name="hint_gestures">Tap to check off · ✎ edit · drag ≡ to sort</string>
+    <string name="action_reorder">Move</string>
+    <string name="emoji_open">Emoji</string>
+    <string name="emoji_search">Search emoji</string>
+    <string name="emoji_none">No emoji found</string>
+    <string name="emoji_group_recent">Recently used</string>
+    <string name="emoji_group_food">Food &amp; drink</string>
+    <string name="emoji_group_smileys">Smileys &amp; emotion</string>
+    <string name="emoji_group_people">People &amp; body</string>
+    <string name="emoji_group_nature">Animals &amp; nature</string>
+    <string name="emoji_group_travel">Travel &amp; places</string>
+    <string name="emoji_group_activities">Activities</string>
+    <string name="emoji_group_objects">Objects</string>
+    <string name="emoji_group_symbols">Symbols</string>
+    <string name="emoji_group_flags">Flags</string>
+    <string name="empty_title">All done!</string>
+    <string name="empty_body">Tap \"Add\" when something is missing.</string>
+
+    <!-- Share / code / leave -->
+    <string name="share_text">Join our shopping list “%1$s” in ShoppingList: %2$s</string>
+    <string name="share_chooser">Share list</string>
+    <string name="share_title">Share</string>
+    <string name="share_lists">Lists to share</string>
+    <string name="share_link">Link</string>
+    <string name="share_qr">QR code</string>
+    <string name="share_none">Select at least one list</string>
+    <string name="share_max">At most 20 lists per link</string>
+    <string name="share_list_gone">One of the lists no longer exists.</string>
+    <string name="share_text_many">Join our shopping lists in ShoppingList (%1$s): %2$s</string>
+    <string name="share_send">Share</string>
+    <string name="bundle_title">Join lists</string>
+    <string name="bundle_body">Choose the lists you want to join. Everyone with this link can read and change them.</string>
+    <string name="bundle_known">You already have all lists of this link.</string>
+    <string name="qr_description">QR code of the share link</string>
+    <string name="code_title">List code</string>
+    <string name="code_body">Anyone with this code or the share link can read and change the list. Type it under “Join” on the start screen.</string>
+    <string name="action_copy">Copy</string>
+    <string name="code_copied">Copied</string>
+    <string name="leave_title">Leave list?</string>
+    <string name="leave_body">“%s” disappears from this phone; the others keep it. You can rejoin with its link or code. The server deletes lists after a while without any use.</string>
+    <string name="action_delete_list">Leave and delete list</string>
+    <string name="delete_list_title">Delete list?</string>
+    <string name="delete_list_body">“%s” will be deleted for everyone with all items and photos. The data cannot be restored.</string>
+    <string name="delete_list_confirm">Delete</string>
+    <string name="msg_delete_list_failed">Could not delete the list: %s</string>
+    <string name="leave_confirm">Leave</string>
+    <string name="rename_title">Rename list</string>
+
+    <!-- Remembered photos -->
+    <string name="library_empty_title">No remembered photos</string>
+    <string name="library_empty_body">Tick “Remember photo” when adding a photo – it is then suggested whenever you add items.</string>
+    <string name="library_rename_title">Rename photo</string>
+    <string name="library_label">Name</string>
+    <plurals name="library_rename_items">
+        <item quantity="one">Also renames %d item on the list</item>
+        <item quantity="other">Also renames %d items on the list</item>
+    </plurals>
+    <string name="library_forget">Forget photo</string>
+    <string name="library_forget_title">Forget photo?</string>
+    <string name="library_forget_body">“%s” is no longer suggested, and the photo is deleted.</string>
+    <string name="library_forget_confirm">Forget</string>
+
+    <!-- Privacy -->
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_understood">Understood</string>
+    <string name="privacy_unavailable">This server provides no privacy notice.</string>
+
+    <!-- Dialogs -->
+    <string name="dialog_add_title">Add items</string>
+    <string name="dialog_edit_title">Edit item</string>
+    <string name="dialog_field_label">What\'s missing?</string>
+    <string name="dialog_add_supporting">Separate several items with commas</string>
+    <string name="dialog_save">Save</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Feedback -->
+    <plurals name="msg_skipped">
+        <item quantity="one">%d item was already on the list</item>
+        <item quantity="other">%d items were already on the list</item>
+    </plurals>
+    <string name="msg_removed">Removed \"%s\"</string>
+    <string name="msg_add_failed">Could not add: %s</string>
+    <string name="msg_edit_failed">Could not save: %s</string>
+    <plurals name="msg_cleared">
+        <item quantity="one">%d done item removed</item>
+        <item quantity="other">%d done items removed</item>
+    </plurals>
+    <string name="msg_check_failed">Could not check off: %s</string>
+    <string name="msg_photo_failed">Could not upload photo: %s</string>
+    <string name="msg_remove_failed">Could not remove: %s</string>
+    <string name="msg_rename_failed">Could not rename: %s</string>
+    <string name="msg_move_failed">Could not move: %s</string>
+    <string name="msg_restore_failed">Could not restore: %s</string>
+    <string name="msg_invalid_link">This link contains no valid list code</string>
+
+    <!-- Errors -->
+    <string name="offline_banner">Offline – showing the saved list</string>
+    <plurals name="offline_pending">
+        <item quantity="one">%d change waiting for sync</item>
+        <item quantity="other">%d changes waiting for sync</item>
+    </plurals>
+    <plurals name="msg_sync_dropped">
+        <item quantity="one">%d change could not be synced and was dropped</item>
+        <item quantity="other">%d changes could not be synced and were dropped</item>
+    </plurals>
+    <string name="error_unreachable">Server unreachable</string>
+    <string name="error_invalid_response">Unexpected answer – check the server URL and reverse proxy</string>
+    <string name="error_http">Server error (HTTP %d)</string>
+    <string name="error_untrusted_certificate">Certificate not trusted</string>
+
+    <string name="cert_untrusted_title">Untrusted certificate</string>
+    <string name="cert_untrusted_body">%s presents a certificate that Android does not trust, e.g. a self-signed one. Only continue if you run this server yourself and the fingerprint matches its certificate – otherwise someone may be intercepting the connection and can read and change your list.</string>
+    <string name="cert_changed_title">Certificate changed!</string>
+    <string name="cert_changed_body">The certificate of %s is not the one you trusted before. That is expected if you renewed it on your server. If you did not, someone may be intercepting the connection – do not continue.</string>
+    <string name="cert_fingerprint">SHA-256 fingerprint</string>
+    <string name="cert_previous">Trusted so far</string>
+    <string name="cert_details">Subject: %1$s
+Issuer: %2$s
+Valid: %3$s – %4$s</string>
+    <string name="cert_trust">Trust this certificate</string>
+    <string name="error_list_not_found">This list no longer exists (removed after inactivity or wrong code)</string>
+    <string name="error_rate_limited">Too many requests – please try again later</string>
+    <plurals name="error_rate_limited_minutes">
+        <item quantity="one">Too many requests – try again in %d minute</item>
+        <item quantity="other">Too many requests – try again in %d minutes</item>
+    </plurals>
+    <string name="error_invalid_code">Neither a share link nor a valid code</string>
+    <string name="error_photo_limit">Limit of remembered photos reached – clean up under Remembered photos</string>
+    <string name="error_photo_gone">The photo no longer exists</string>
+    <string name="error_bundle_not_found">This link has expired or is invalid.</string>
+    <string name="error_bundles_unsupported">This server can only share single lists.</string>
+    <string name="lists_select">Select list</string>
+    <string name="lists_active">Active list</string>
+    <string name="lists_new">New list</string>
+    <string name="lists_join">Join a list</string>
+    <string name="list_server_label">Server (API URL)</string>
+    <string name="list_server_hint">Server address; without http(s)://, tries https first, then http.</string>
+    <string name="list_server_link_hint">The shared link determines the server.</string>
+    <string name="transfer_action">Move</string>
+    <string name="transfer_list_label">List</string>
+    <string name="transfer_busy">Moving…</string>
+    <string name="msg_transferred">Moved to %s</string>
+    <string name="transfer_duplicate">This item already exists on the destination list. Nothing was moved.</string>
+    <string name="transfer_changed">The item changed meanwhile. Refresh the list and try again.</string>
+    <string name="transfer_expired">Undo is no longer available.</string>
+    <string name="transfer_not_found">This move is no longer available.</string>
+    <string name="transfer_target_gone">The destination list no longer exists. Nothing was moved.</string>
+    <string name="transfer_unavailable">Update the server to enable moving items.</string>
+    <string name="transfer_other_server">Moving currently supports lists on the same server only.</string>
+    <string name="transfer_photo_hint">Remember the photo on the destination list. The original list keeps its photo library.</string>
+    <string name="settings_swipe_title">Swipe gestures</string>
+    <string name="settings_swipe_hint">Swipe left to delete, swipe right to edit</string>
+    <string name="action_edit">Edit</string>
+    <string name="settings_list_code">List code</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_github">GitHub</string>
+    <string name="settings_offline">Use without a server</string>
+    <string name="settings_offline_hint">Your lists stay on this phone only. You can add a server later in the settings.</string>
+    <string name="settings_server_title">Use a server</string>
+    <string name="settings_server_hint">Off: new lists stay on this phone only and the app contacts no server.</string>
+    <string name="list_local">Only on this phone (no server)</string>
+    <string name="server_local">This phone</string>
+    <string name="action_delete_local">Delete list</string>
+    <string name="delete_local_body">“%s” will be deleted from this phone with all items and photos. The data cannot be restored.</string>
+    <string name="action_upload">Move to server</string>
+    <string name="upload_title">Move lists to the server?</string>
+    <string name="upload_body">These lists are kept only on this phone so far. They will be created on %s with all items and photos, and can be shared afterwards.</string>
+    <string name="upload_confirm">Move</string>
+    <string name="upload_later">Not now</string>
+    <string name="upload_busy">Moving lists …</string>
+</resources>

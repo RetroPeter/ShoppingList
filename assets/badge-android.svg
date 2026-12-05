@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="215" height="54" viewBox="0 0 215 54" role="img" aria-label="Get It On Android Store">
+  <rect x="0.5" y="0.5" width="214" height="53" rx="9" fill="#000" stroke="#a6a6a6"/>
+  <rect x="11" y="12" width="30" height="30" rx="7" fill="#3DDC84"/>
+  <path d="M26 18v12m0 0l-6-6m6 6l6-6M19 35h14" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="54" y="21" fill="#fff" font-family="Helvetica, Arial, sans-serif" font-size="10" letter-spacing="0.6">GET IT ON</text>
+  <text x="53" y="42" fill="#fff" font-family="Helvetica, Arial, sans-serif" font-size="21" font-weight="600">Android Store</text>
+</svg>

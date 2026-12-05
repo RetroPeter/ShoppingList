@@ -1,0 +1,1 @@
+First release: shared shopping list with live sync through your own server. Several items at once (comma-separated), automatic emojis, word suggestions while typing, emoji picker with search, drag to reorder, photos and remembered photos, sharing by link, QR code or code, English and German.

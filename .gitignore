@@ -1,0 +1,37 @@
+data/
+__pycache__/
+.venv/
+*.db
+*.db-wal
+*.db-shm
+.env
+node_modules/
+server/app/web/
+server/web/test-results/
+server/web/playwright-report/
+
+# Never commit signing material or local secrets
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+local.properties
+google-services.json
+GoogleService-Info.plist
+.env.*
+!.env.example
+# Never commit signing keys or credentials
+*.cer
+*.certSigningRequest
+service-account*.json
+# Build output and IDE files
+.gradle/
+.kotlin/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.idea/
+*.iml
+.DS_Store

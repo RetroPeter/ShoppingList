@@ -1,0 +1,95 @@
+name: Android
+
+# Push / PR touching APK/ -> lint, unit tests, debug build
+# Manual run              -> lint, unit tests, debug build
+# Release tag vX.Y.Z      -> signed release APK in a DRAFT GitHub release
+# "android-vX.Y.Z" (visible to maintainers only: the store version is sold,
+# upload it to the Play Console from there). Needs the signing secrets, see
+# APK/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths: ["APK/**", ".github/workflows/android.yml"]
+    tags: ["v*"]
+  pull_request:
+    paths: ["APK/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+env:
+  ANDROID_BUILD_TOOLS_VERSION: "37.0.0"
+
+# Least privilege: the jobs only read the repository (the release job sets its own).
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: APK
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" >/dev/null
+      - run: python3 -m unittest discover -s ci -p 'test_*.py'
+      - run: chmod +x gradlew
+      - run: ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: APK
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check signing secrets first
+        run: sh ci/sign-apk.sh --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" >/dev/null
+      - name: Version from tag
+        id: version
+        run: sh ci/version.sh "${GITHUB_REF_NAME}" | tee -a "$GITHUB_OUTPUT"
+      - name: Build, sign, checksum
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon \
+            -PVERSION_NAME="${{ steps.version.outputs.VERSION }}" \
+            -PVERSION_CODE="${{ steps.version.outputs.VERSION_CODE }}"
+          mkdir -p dist
+          APK="ShoppingList-${{ steps.version.outputs.VERSION }}.apk"
+          sh ci/sign-apk.sh app/build/outputs/apk/release/app-release-unsigned.apk "dist/$APK"
+          (cd dist && sha256sum "$APK" > SHA256SUMS)
+      - name: Publish GitHub release
+        run: |
+          TAG="android-${GITHUB_REF_NAME}"
+          FLAGS=""
+          [ "${{ steps.version.outputs.PRERELEASE }}" = "true" ] && FLAGS="--prerelease"
+          gh release create "$TAG" dist/* $FLAGS --draft --target "$GITHUB_SHA" --title "ShoppingList for Android ${{ steps.version.outputs.VERSION }}" --generate-notes

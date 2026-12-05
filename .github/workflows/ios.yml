@@ -1,0 +1,27 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main]
+    paths: ["iOS/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["iOS/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the repository (the release job sets its own).
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (simulator, no signing)
+        working-directory: iOS
+        run: |
+          xcodebuild build \
+            -project ShoppingList.xcodeproj \
+            -scheme ShoppingList \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
